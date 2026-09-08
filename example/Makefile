@@ -42,7 +42,7 @@ otk-single:
 	@$(MAKE) --silent t=10 wait
 	kubectl apply -f ./gateway/otk/otk-single.yaml
 
-portal-example: redis
+portal-example: redis commons-lang-fix
 	kubectl apply -f https://github.com/CAAPIM/layer7-operator/releases/download/v1.3.0/bundle.yaml -n ${NAMESPACE}
 	@$(MAKE) --silent t=15 wait
 	kubectl -n ${NAMESPACE} wait --for=condition=ready --timeout=600s pod -l app.kubernetes.io/name=layer7-operator
@@ -65,6 +65,15 @@ g2c-agent:
 	sed -e 's/ip:.*/ip: "$(shell kubectl get svc contour-envoy -n projectcontour -ojsonpath="{.spec.clusterIP}")"/g' ./portal-integration/g2c-agent/deployment-template.yaml > ./portal-integration/g2c-agent/deployment.yaml
 	kubectl apply -k ./portal-integration/g2c-agent
 	echo "deploy g2cagent"
+
+# Workaround for a packaging defect in gateway-init-portal (5.4.2 and 5.4.2.3): it ships
+# a legacy assertion module that needs org.apache.commons.lang.StringUtils, which isn't
+# bundled in the Gateway 11.2.x image. Without this secret, Portal-published APIs fail
+# with "Error in assertion processing" / "org/apache/commons/lang/StringUtils".
+# See ../COMMONS_LANG_STRINGUTILS_FIX.md for full details.
+commons-lang-fix:
+	curl -fsSL -o /tmp/commons-lang-2.6.jar https://repo1.maven.org/maven2/commons-lang/commons-lang/2.6/commons-lang-2.6.jar
+	kubectl create secret generic commons-lang-jar --from-file=commons-lang-2.6.jar=/tmp/commons-lang-2.6.jar -n ${NAMESPACE} --dry-run=client -o yaml | kubectl apply -f -
 
 # add function to generate agent config
 redis:

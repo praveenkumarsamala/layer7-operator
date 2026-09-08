@@ -240,6 +240,22 @@ spec:
         com.l7tech.server.extension.sharedRateLimiterProvider=redis
         com.l7tech.external.assertions.keyvaluestore.sharedKeyValueStoreProvider=redis
         com.l7tech.external.assertions.keyvaluestore.storeIdList=GW_STORE_ID
+    # Workaround for a packaging defect in gateway-init-portal (5.4.2 and 5.4.2.3):
+    # the legacy ApiPortalIntegrationAssertion-11.1.2.20324.aar module it ships needs
+    # org.apache.commons.lang.StringUtils, which the Gateway 11.2.x image doesn't bundle
+    # (only commons-lang3 is present). Without this, calls to the Shipping API fail with
+    # "Error in assertion processing" / "org/apache/commons/lang/StringUtils".
+    # See ../../COMMONS_LANG_STRINGUTILS_FIX.md for full details.
+    # Requires the "commons-lang-jar" secret created by `make commons-lang-fix`.
+    customConfig:
+      enabled: true
+      mounts:
+      - name: commons-lang-jar
+        mountPath: /opt/docker/custom/external-libraries/commons-lang-2.6.jar
+        subPath: commons-lang-2.6.jar
+        ref:
+          name: commons-lang-jar
+          type: secret
     service:
       annotations:
         projectcontour.io/upstream-protocol.tls: "8443,9443"
